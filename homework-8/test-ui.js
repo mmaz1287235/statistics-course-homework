@@ -1,0 +1,11 @@
+'use strict';
+// Lightweight DOM contract test, not a browser or visual test.
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const html=fs.readFileSync(__dirname+'/index.html','utf8');
+class Element{constructor(){this.value='';this.checked=false;this.children=[];this.handlers={};this.innerHTML='';this.textContent='';}append(...els){this.children.push(...els);}replaceChildren(...els){this.children=els;this.innerHTML='';}addEventListener(name,fn){this.handlers[name]=fn;}fire(name){this.handlers[name]();}}
+const ids=new Map();for(const m of html.matchAll(/\bid="([^"]+)"/g)){assert.ok(!ids.has(m[1]),'Duplicate id: '+m[1]);ids.set(m[1],new Element());}const $=id=>{assert.ok(ids.has(id),'Missing DOM id: '+id);return ids.get(id);};
+for(const [id,value] of Object.entries({preset:'load',off:'.5',slope:'.7',rho:'.6',n:'500',seed:'7',joint:'dependent',ox:'95',oy:'15'}))$(id).value=value;for(const id of ['residuals','include'])$(id).checked=true;
+global.document={getElementById:$,createElement:()=>new Element()};require('./script');
+const text=id=>$(id).children.flatMap(e=>e.children.map(x=>x.textContent)).join(' ');
+for(const id of ['dualplot','optplot','streamplot','jointplot','outlierplot'])assert.match($(id).innerHTML,/<path/);
+assert.match(text('dualout'),/PASS/);assert.match(text('streamout'),/PASS/);$('preset').value='perfect';$('preset').fire('change');assert.match(text('dualout'),/Signed geometric mean -1/);$('preset').value='constant';$('preset').fire('change');assert.match(text('dualout'),/Not applicable/);$('data').value='bad';$('compute').fire('click');assert.match($('dataerror').textContent,/Invalid/);$('resetdata').fire('click');assert.match(text('dualout'),/PASS/);$('optimal').fire('click');assert.match(text('optout'),/Excess SSE 0/);$('joint').value='independent';$('joint').fire('change');assert.match(text('jointout'),/Yes/);$('include').checked=false;$('include').fire('input');assert.match(text('outlierout'),/Change in correlation 0/);$('resetstream').fire('click');assert.match(text('streamout'),/PASS/);console.log('PASS: DOM contract, five laboratories, preset changes, invalid input, reset controls, optimal coefficients, independent joint model and outlier toggle.');
